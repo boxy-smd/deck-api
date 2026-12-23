@@ -78,6 +78,7 @@
 		"@nestjs/passport": "^11.0.5",
 		"@nestjs/platform-express": "^11.2.15",
 		"@nestjs/swagger": "^11.4.8",
+		"@nestjs/throttler": "^6.8.0",
 		"@supabase/supabase-js": "~2.109.0",
 		"@types/multer": "^2.0.0",
 		"bcrypt": "^6.0.0",

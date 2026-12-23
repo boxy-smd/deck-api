@@ -24,3 +24,11 @@ services:
         sync: false
       - key: SUPABASE_BUCKET
         value: uploads
+      - key: WEB_URL
+        value: https://deck-smd.vercel.app
+      # Render ignores new `sync: false` keys on a service that already exists:
+      # create these two by hand, in the Environment tab of the dashboard.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
