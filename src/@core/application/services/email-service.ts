@@ -1,7 +1,8 @@
 export interface SendEmailParams {
   to: string
   subject: string
-  body: string
+  text: string
+  html: string
 }
 
 export abstract class EmailService {

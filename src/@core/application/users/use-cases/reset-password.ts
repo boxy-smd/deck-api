@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { Either, left, right } from '@/@shared/kernel/either'
 import { ResourceNotFoundError } from '@/@shared/kernel/errors/resource-not-found.error'
 import { HashGenerator } from '../cryptography/hash-generator'
+import { hashResetToken } from '../password-reset'
 import { UsersRepository } from '../repositories/users-repository'
 
 interface ResetPasswordUseCaseRequest {
@@ -22,7 +23,9 @@ export class ResetPasswordUseCase {
     token,
     newPassword,
   }: ResetPasswordUseCaseRequest): Promise<ResetPasswordUseCaseResponse> {
-    const user = await this.usersRepository.findByPasswordResetToken(token)
+    const user = await this.usersRepository.findByPasswordResetToken(
+      hashResetToken(token),
+    )
 
     if (!user) {
       return left(new ResourceNotFoundError())
