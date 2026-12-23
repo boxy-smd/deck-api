@@ -106,7 +106,7 @@ export class Project extends AggregateRoot<ProjectProps> {
       this.props.bannerUrl = bannerUrl
     }
 
-    if (content) {
+    if (content !== undefined) {
       this.props.content = content
     }
 
