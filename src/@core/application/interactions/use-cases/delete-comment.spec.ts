@@ -47,7 +47,11 @@ describe('delete comment use case', () => {
     await projectsRepository.create(project)
     await commentsRepository.create(comment)
 
-    sut = new DeleteCommentUseCase(commentsRepository, usersRepository)
+    sut = new DeleteCommentUseCase(
+      commentsRepository,
+      usersRepository,
+      projectsRepository,
+    )
   })
 
   it('should be able to delete a comment', async () => {
@@ -59,6 +63,41 @@ describe('delete comment use case', () => {
 
     expect(response.isRight()).toBe(true)
     expect(response.value).toBeUndefined()
+  })
+
+  it('should let the project author delete a comment from someone else', async () => {
+    const commenter = await makeUser()
+    await usersRepository.create(commenter)
+    const otherComment = project.comment('Que legal!', commenter.id)
+    await commentsRepository.create(otherComment)
+
+    const response = await sut.execute({
+      projectId: project.id.toString(),
+      authorId: author.id.toString(),
+      commentId: otherComment.id.toString(),
+    })
+
+    expect(response.isRight()).toBe(true)
+    expect(
+      await commentsRepository.findById(otherComment.id.toString()),
+    ).toBeNull()
+  })
+
+  it('should not let a third person delete a comment', async () => {
+    const thirdPerson = await makeUser()
+    await usersRepository.create(thirdPerson)
+
+    const response = await sut.execute({
+      projectId: project.id.toString(),
+      authorId: thirdPerson.id.toString(),
+      commentId: comment.id.toString(),
+    })
+
+    expect(response.isLeft()).toBe(true)
+    expect(response.value).toBeInstanceOf(ForbiddenError)
+    expect(
+      await commentsRepository.findById(comment.id.toString()),
+    ).not.toBeNull()
   })
 
   it('should not be able to delete a comment if the author is not logged in', async () => {

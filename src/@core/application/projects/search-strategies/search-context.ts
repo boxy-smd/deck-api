@@ -10,30 +10,40 @@ import { SearchByTitleStrategy } from './search-by-title-strategy'
 import type { SearchCriteria, SearchStrategy } from './search-strategy'
 
 export class SearchContext {
-  private readonly strategies: SearchStrategy[]
+  private readonly filters: SearchStrategy[]
+  private readonly searchAll = new SearchAllStrategy()
 
   constructor() {
-    this.strategies = [
+    this.filters = [
       new SearchByAuthorStrategy(),
       new SearchByTitleStrategy(),
       new SearchByProfessorStrategy(),
       new SearchByTagsStrategy(),
       new SearchByMetadataStrategy(),
       new SearchByQueryStrategy(),
-      new SearchAllStrategy(),
     ]
   }
 
+  /** Projects that match every filter present in the criteria. */
   async search(
     criteria: SearchCriteria,
     repository: ProjectsRepository,
   ): Promise<ProjectDTO[]> {
-    const strategy = this.strategies.find(s => s.canHandle(criteria))
+    const filters = this.filters.filter(filter => filter.canHandle(criteria))
 
-    if (!strategy) {
-      return []
+    if (filters.length === 0) {
+      return this.searchAll.search(criteria, repository)
     }
 
-    return await strategy.search(criteria, repository)
+    const [projects, ...otherResults] = await Promise.all(
+      filters.map(filter => filter.search(criteria, repository)),
+    )
+    const otherIds = otherResults.map(
+      result => new Set(result.map(project => project.id)),
+    )
+
+    return projects.filter(project =>
+      otherIds.every(ids => ids.has(project.id)),
+    )
   }
 }

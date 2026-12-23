@@ -138,7 +138,7 @@ src/
 
 **Use Cases:**
 - `CommentOnProjectUseCase` - Criar comentário em projeto
-- `DeleteCommentUseCase` - Deletar comentário (autor ou moderador)
+- `DeleteCommentUseCase` - Deletar comentário (autor do comentário, autor do projeto ou moderador)
 - `ListProjectCommentsUseCase` - Listar comentários de um projeto
 - `ReportCommentUseCase` - Denunciar comentário
 
@@ -156,7 +156,7 @@ src/
 **Regras de Negócio:**
 - Apenas usuários autenticados podem comentar
 - Projeto precisa permitir comentários (`allowComments = true`)
-- Autor do comentário ou moderador pode deletar
+- Autor do comentário, autor do projeto ou moderador pode deletar
 - Report pode ser resolvido por moderador/admin
 - Um comentário pode ter múltiplas denúncias
 
@@ -436,7 +436,7 @@ pnpm start:dev
 **Comentários:**
 - `POST /projects/:id/comments` - Comentar em projeto 🔒
 - `GET /projects/:id/comments` - Listar comentários de projeto
-- `DELETE /comments/:id` - Deletar comentário (autor ou moderador) 🔒
+- `DELETE /projects/:projectId/comments/:commentId` - Deletar comentário (autor do comentário, autor do projeto ou moderador) 🔒
 - `POST /comments/:id/reports` - Denunciar comentário 🔒
 
 **Tags/Referências:**
