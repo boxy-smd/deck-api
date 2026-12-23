@@ -12,6 +12,14 @@ import { DrizzleProjectMapper } from '../mappers/drizzle-project-mapper'
 import * as schema from '../schema'
 import { projectProfessors, projects, projectTrails } from '../schema'
 
+// Many projects share the same year. Without a tiebreaker their order can
+// change between two requests, and a page repeats or skips projects.
+const LATEST_YEAR_FIRST = [
+  desc(projects.publishedYear),
+  desc(projects.createdAt),
+  desc(projects.id),
+]
+
 @Injectable()
 export class DrizzleProjectsRepository implements ProjectsRepository {
   constructor(
@@ -346,7 +354,7 @@ export class DrizzleProjectsRepository implements ProjectsRepository {
         trails: { with: { trail: true } },
         professors: { with: { professor: true } },
       },
-      orderBy: desc(projects.publishedYear), // Matches Prisma orderBy
+      orderBy: LATEST_YEAR_FIRST,
     })
 
     return results.map(DrizzleProjectMapper.toEntity)
@@ -389,7 +397,7 @@ export class DrizzleProjectsRepository implements ProjectsRepository {
         trails: { with: { trail: true } },
         professors: { with: { professor: true } },
       },
-      orderBy: desc(projects.publishedYear),
+      orderBy: LATEST_YEAR_FIRST,
     })
 
     return results.map(DrizzleProjectMapper.toDTO)

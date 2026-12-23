@@ -1,3 +1,4 @@
+import { makeProject } from 'test/factories/make-project'
 import { makeUser } from 'test/factories/make-user'
 import { InMemoryProjectsRepository } from 'test/repositories/projects-repository'
 import { InMemoryTrailsRepository } from 'test/repositories/trails-repository'
@@ -21,7 +22,7 @@ describe('get profile use case', () => {
   beforeEach(async () => {
     usersRepository = new InMemoryUsersRepository()
     trailsRepository = new InMemoryTrailsRepository()
-    projectsRepository = new InMemoryProjectsRepository()
+    projectsRepository = new InMemoryProjectsRepository(usersRepository)
 
     student = await makeUser()
 
@@ -48,6 +49,29 @@ describe('get profile use case', () => {
         email: student.email.value,
       }),
     )
+  })
+
+  it('should return drafts only to their author', async () => {
+    await usersRepository.create(student)
+    const draft = makeProject({ authorId: student.id })
+    await projectsRepository.create(draft)
+
+    const username = student.username.value
+
+    for (const viewerId of [undefined, 'another-student-id']) {
+      const result = await sut.execute({ username, viewerId })
+
+      expect(result.value).toMatchObject({ drafts: [] })
+    }
+
+    const result = await sut.execute({
+      username,
+      viewerId: student.id.toString(),
+    })
+
+    expect(result.value).toMatchObject({
+      drafts: [{ id: draft.id.toString() }],
+    })
   })
 
   it('should not be able to get a student with no id', async () => {

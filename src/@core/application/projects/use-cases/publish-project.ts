@@ -16,6 +16,7 @@ import { ForbiddenError } from '@/@shared/kernel/errors/forbidden.error'
 import { ResourceNotFoundError } from '@/@shared/kernel/errors/resource-not-found.error'
 import type { UniqueEntityID } from '@/@shared/kernel/kernel/unique-entity-id'
 import { ProjectsRepository } from '../repositories/projects-repository'
+import { sanitizeContent } from '../utils/sanitize-content'
 
 interface PublishProjectUseCaseRequest {
   title: string
@@ -243,7 +244,7 @@ export class PublishProjectUseCase {
       title,
       description,
       bannerUrl,
-      content,
+      content: sanitizeContent(content || draft.content),
       publishedYear,
       semester,
       allowComments,
@@ -280,7 +281,7 @@ export class PublishProjectUseCase {
       title,
       description,
       bannerUrl,
-      content: content || '',
+      content: sanitizeContent(content || ''),
       publishedYear,
       semester,
       allowComments,

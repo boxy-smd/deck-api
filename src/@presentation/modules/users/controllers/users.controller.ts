@@ -163,6 +163,7 @@ export class UsersController {
 
     const profileResult = await this.getProfileUseCase.execute({
       username: user.username.value,
+      viewerId: user.id.toString(),
     })
 
     if (profileResult.isLeft()) {
@@ -182,7 +183,7 @@ export class UsersController {
   @ApiOperation({
     summary: 'Buscar perfil por nome de usuário',
     description:
-      'Retorna as informações públicas do perfil de um estudante através do nome de usuário.',
+      'Retorna as informações públicas do perfil de um estudante através do nome de usuário. Os rascunhos só são retornados ao próprio estudante autenticado.',
   })
   @ApiResponse({
     status: 200,
@@ -195,8 +196,12 @@ export class UsersController {
   })
   async getProfile(
     @Param('username') username: string,
+    @Request() req: { user?: { userId: string } },
   ): Promise<PublicProfileResponseDto> {
-    const result = await this.getProfileUseCase.execute({ username })
+    const result = await this.getProfileUseCase.execute({
+      username,
+      viewerId: req.user?.userId,
+    })
 
     if (result.isLeft()) {
       const error = result.value
@@ -309,6 +314,7 @@ export class UsersController {
   ): Promise<UserResponseDto> {
     const result = await this.getProfileUseCase.execute({
       userId: req.user.userId,
+      viewerId: req.user.userId,
     })
 
     if (result.isLeft()) {
@@ -322,7 +328,8 @@ export class UsersController {
   @Get('students/:studentId')
   @ApiOperation({
     summary: 'Buscar detalhes do estudante',
-    description: 'Retorna informações detalhadas de um estudante específico.',
+    description:
+      'Retorna informações detalhadas de um estudante específico. Os rascunhos só são retornados ao próprio estudante autenticado.',
   })
   @ApiResponse({
     status: 200,
@@ -335,9 +342,11 @@ export class UsersController {
   })
   async getStudentDetails(
     @Param('studentId') studentId: string,
+    @Request() req: { user?: { userId: string } },
   ): Promise<PublicProfileResponseDto> {
     const result = await this.getProfileUseCase.execute({
       userId: studentId,
+      viewerId: req.user?.userId,
     })
 
     if (result.isLeft()) {
@@ -383,18 +392,24 @@ export class UsersController {
     description: 'Arquivo inválido ou não fornecido.',
   })
   @ApiResponse({
+    status: 403,
+    description: 'Acesso negado. Você só pode alterar sua própria foto.',
+  })
+  @ApiResponse({
     status: 404,
     description: 'Estudante não encontrado.',
   })
   async uploadProfileImage(
     @Param('username') username: string,
     @UploadedFile() file: Express.Multer.File,
+    @Request() req: { user: { userId: string } },
   ): Promise<MessageResponseDto> {
     if (!file) {
       throw new BadRequestException('É necessário enviar um arquivo de imagem.')
     }
 
     const result = await this.uploadStudentProfileUseCase.execute({
+      studentId: req.user.userId,
       username,
       filename: file.originalname,
       image: file.buffer,
@@ -404,6 +419,9 @@ export class UsersController {
       const error = result.value
       if (error.statusCode === 404) {
         throw new NotFoundException(error.message)
+      }
+      if (error.statusCode === 403) {
+        throw new ForbiddenException(error.message)
       }
       throw new BadRequestException(error.message)
     }
@@ -441,6 +459,7 @@ export class UsersController {
     // We'll use the ID as it's more reliable since it comes from the token.
     const user = await this.getProfileUseCase.execute({
       userId: req.user.userId,
+      viewerId: req.user.userId,
     })
 
     if (user.isLeft()) {

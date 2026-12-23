@@ -10,6 +10,7 @@ import { ResourceNotFoundError } from '@/@shared/kernel/errors/resource-not-foun
 import { UniqueEntityID } from '@/@shared/kernel/kernel/unique-entity-id'
 import type { User } from '../../../domain/users/entities/user'
 import { ProjectsRepository } from '../repositories/projects-repository'
+import { sanitizeContent } from '../utils/sanitize-content'
 
 interface SaveDraftUseCaseRequest {
   title: string
@@ -146,7 +147,7 @@ export class SaveDraftUseCase {
       title,
       description,
       bannerUrl,
-      content,
+      content: sanitizeContent(content || draft.content),
       publishedYear,
       semester,
       allowComments,
@@ -184,7 +185,7 @@ export class SaveDraftUseCase {
       title,
       description,
       bannerUrl,
-      content: content || '',
+      content: sanitizeContent(content || ''),
       publishedYear,
       semester,
       allowComments,
