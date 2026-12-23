@@ -280,7 +280,7 @@ export class ProjectsController {
   @ApiOperation({
     summary: 'Buscar detalhes do projeto',
     description:
-      'Retorna informações completas de um projeto específico incluindo conteúdo, autores, disciplina e trilhas.',
+      'Retorna informações completas de um projeto específico incluindo conteúdo, autores, disciplina e trilhas. Projetos não publicados só são retornados ao autor autenticado.',
   })
   @ApiResponse({
     status: 200,
@@ -293,8 +293,12 @@ export class ProjectsController {
   })
   async getProject(
     @Param('projectId') projectId: string,
+    @Request() req: { user?: { userId: string } },
   ): Promise<ProjectDetailsResponseDto> {
-    const result = await this.getProjectUseCase.execute({ projectId })
+    const result = await this.getProjectUseCase.execute({
+      projectId,
+      viewerId: req.user?.userId,
+    })
 
     if (result.isLeft()) {
       const error = result.value
@@ -381,18 +385,24 @@ export class ProjectsController {
     description: 'Arquivo inválido ou não fornecido.',
   })
   @ApiResponse({
+    status: 403,
+    description: 'Acesso negado. Apenas o autor pode alterar o banner.',
+  })
+  @ApiResponse({
     status: 404,
     description: 'Projeto não encontrado.',
   })
   async uploadBanner(
     @Param('projectId') projectId: string,
     @UploadedFile() file: Express.Multer.File,
+    @Request() req: { user: { userId: string } },
   ): Promise<UploadResponseDto> {
     if (!file) {
       throw new BadRequestException('É necessário enviar um arquivo de imagem.')
     }
 
     const result = await this.uploadProjectBannerUseCase.execute({
+      studentId: req.user.userId,
       projectId,
       filename: file.originalname,
       image: file.buffer,
@@ -402,6 +412,9 @@ export class ProjectsController {
       const error = result.value
       if (error.statusCode === 404) {
         throw new NotFoundException(error.message)
+      }
+      if (error.statusCode === 403) {
+        throw new ForbiddenException(error.message)
       }
       throw new BadRequestException(error.message)
     }

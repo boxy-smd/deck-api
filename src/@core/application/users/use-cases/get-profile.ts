@@ -12,6 +12,8 @@ import { UsersRepository } from '../repositories/users-repository'
 interface GetProfileUseCaseRequest {
   username?: string
   userId?: string
+  /** Who is asking. Drafts are only returned to their author. */
+  viewerId?: string
 }
 
 type GetProfileUseCaseResponse = Either<ResourceNotFoundError, UserDTO>
@@ -27,6 +29,7 @@ export class GetProfileUseCase {
   async execute({
     username,
     userId,
+    viewerId,
   }: GetProfileUseCaseRequest): Promise<GetProfileUseCaseResponse> {
     const user = userId
       ? await this.usersRepository.findById(userId)
@@ -54,9 +57,10 @@ export class GetProfileUseCase {
       await this.projectsRepository.findManyProjectDTOsByStudentId(
         user.id.toString(),
       )
-    const draftsRaw = await this.projectsRepository.findDraftsByAuthorId(
-      user.id.toString(),
-    )
+    const draftsRaw =
+      viewerId === user.id.toString()
+        ? await this.projectsRepository.findDraftsByAuthorId(viewerId)
+        : []
 
     const posts = projectsRaw.map(ProjectSummaryMapper.toDTO)
 
