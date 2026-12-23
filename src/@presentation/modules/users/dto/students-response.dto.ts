@@ -16,7 +16,7 @@ export class UserIdResponseDto {
   user_id: string
 }
 
-export class UserResponseDto {
+export class PublicProfileResponseDto {
   @ApiProperty()
   id: string
 
@@ -25,9 +25,6 @@ export class UserResponseDto {
 
   @ApiProperty()
   username: string
-
-  @ApiProperty()
-  email: string
 
   @ApiProperty({ required: false })
   semester?: number
@@ -52,6 +49,11 @@ export class UserResponseDto {
 
   @ApiProperty({ type: [ProjectSummaryResponseDto] })
   drafts: ProjectSummaryResponseDto[]
+}
+
+export class UserResponseDto extends PublicProfileResponseDto {
+  @ApiProperty()
+  email: string
 }
 
 export class TokenResponseDto {
