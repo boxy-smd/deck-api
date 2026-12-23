@@ -1,6 +1,7 @@
 import { FakeHasher } from 'test/cryptography/fake-hasher'
 import { makeUser } from 'test/factories/make-user'
 import { InMemoryUsersRepository } from 'test/repositories/users-repository'
+import { hashResetToken } from '@/@core/application/users/password-reset'
 import { ResetPasswordUseCase } from '@/@core/application/users/use-cases/reset-password'
 import { ResourceNotFoundError } from '@/@shared/kernel/errors/resource-not-found.error'
 
@@ -21,7 +22,7 @@ describe('ResetPasswordUseCase', () => {
     const expires = new Date()
     expires.setHours(expires.getHours() + 1)
 
-    user.setPasswordResetToken(token, expires)
+    user.setPasswordResetToken(hashResetToken(token), expires)
     await usersRepository.create(user)
 
     const result = await sut.execute({
@@ -53,7 +54,7 @@ describe('ResetPasswordUseCase', () => {
     const expires = new Date()
     expires.setHours(expires.getHours() - 1)
 
-    user.setPasswordResetToken(token, expires)
+    user.setPasswordResetToken(hashResetToken(token), expires)
     await usersRepository.create(user)
 
     const result = await sut.execute({

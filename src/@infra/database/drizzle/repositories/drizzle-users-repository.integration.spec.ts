@@ -151,6 +151,73 @@ describe('DrizzleUsersRepository (Integration)', () => {
     })
   })
 
+  describe('password reset', () => {
+    const inOneHour = new Date(Date.now() + 60 * 60 * 1000)
+    const inOneMinute = new Date(Date.now() + 60 * 1000)
+
+    async function createUser(address: string) {
+      const email = Email.create(address)
+      if (email.isLeft()) throw new Error('Invalid email in test')
+
+      const user = await makeUser({ email: email.value, profile: undefined })
+      await repository.create(user)
+      return user
+    }
+
+    it('should find the account whatever the letter case', async () => {
+      const user = await createUser('Joao@alu.ufc.br')
+
+      const found = await repository.findByEmail('joao@ALU.ufc.br')
+
+      expect(found?.id.toString()).toBe(user.id.toString())
+    })
+
+    it('should prefer the exact address over one that differs by case', async () => {
+      await createUser('Joao@alu.ufc.br')
+      const exact = await createUser('joao@alu.ufc.br')
+      await createUser('JOAO@alu.ufc.br')
+
+      const found = await repository.findByEmail('joao@alu.ufc.br')
+
+      expect(found?.id.toString()).toBe(exact.id.toString())
+    })
+
+    it('should let only one of many simultaneous requests succeed', async () => {
+      const user = await createUser('joao@alu.ufc.br')
+
+      const claims = await Promise.all(
+        Array.from({ length: 8 }, (_, index) =>
+          repository.claimPasswordReset({
+            userId: user.id.toString(),
+            tokenHash: `hash-${index}`,
+            expiresAt: inOneHour,
+            onlyIfExpiresBefore: inOneMinute,
+          }),
+        ),
+      )
+
+      expect(claims.filter(Boolean)).toHaveLength(1)
+    })
+
+    it('should clear a used token when saving', async () => {
+      const user = await createUser('joao@alu.ufc.br')
+      await repository.claimPasswordReset({
+        userId: user.id.toString(),
+        tokenHash: 'hash',
+        expiresAt: inOneHour,
+        onlyIfExpiresBefore: inOneMinute,
+      })
+
+      const found = await repository.findByPasswordResetToken('hash')
+      if (!found) throw new Error('Token should have been stored')
+
+      found.clearPasswordResetToken()
+      await repository.save(found)
+
+      expect(await repository.findByPasswordResetToken('hash')).toBeNull()
+    })
+  })
+
   describe('findByUsername()', () => {
     it('should find user by username', async () => {
       const user = await makeUser({

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common'
+import { ThrottlerModule } from '@nestjs/throttler'
 import { EditProfileUseCase } from '@/@core/application/users/use-cases/edit-profile'
 import { FetchUsersUseCase } from '@/@core/application/users/use-cases/fetch-users'
 import { ForgotPasswordUseCase } from '@/@core/application/users/use-cases/forgot-password'
@@ -14,7 +15,14 @@ import { StorageModule } from '@/@infra/storage/storage.module'
 import { UsersController } from './controllers/users.controller'
 
 @Module({
-  imports: [DatabaseModule, CryptographyModule, StorageModule, ServicesModule],
+  imports: [
+    DatabaseModule,
+    CryptographyModule,
+    StorageModule,
+    ServicesModule,
+    // Only the routes that use the guard are limited: 10 requests an hour.
+    ThrottlerModule.forRoot([{ limit: 10, ttl: 60 * 60 * 1000 }]),
+  ],
   controllers: [UsersController],
   providers: [
     EditProfileUseCase,

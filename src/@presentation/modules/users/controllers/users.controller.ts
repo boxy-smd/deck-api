@@ -7,6 +7,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Logger,
   NotFoundException,
   Param,
   Patch,
@@ -38,6 +39,7 @@ import { RegisterUseCase } from '@/@core/application/users/use-cases/register'
 import { ResetPasswordUseCase } from '@/@core/application/users/use-cases/reset-password'
 import { UploadStudentProfileUseCase } from '@/@core/application/users/use-cases/upload-student-profile'
 import { UserRole } from '@/@core/domain/users/value-objects/user-role'
+import { EnvService } from '@/@infra/config/env/env.service'
 import { Public } from '@/@presentation/modules/auth/decorators/public.decorator'
 import { JwtAuthGuard } from '@/@presentation/modules/auth/guards/jwt-auth.guard'
 import { UserPresenter } from '@/@presentation/presenters/user'
@@ -50,15 +52,19 @@ import { ResetPasswordDto } from '../dto/reset-password.dto'
 import {
   MessageResponseDto,
   ProfileUpdateResponseDto,
+  PublicProfileResponseDto,
   TokenResponseDto,
   UserIdResponseDto,
   UserResponseDto,
   UsersListResponseDto,
 } from '../dto/students-response.dto'
+import { PasswordRecoveryThrottlerGuard } from '../guards/password-recovery-throttler.guard'
 
 @ApiTags('Usuários')
 @Controller()
 export class UsersController {
+  private readonly logger = new Logger(UsersController.name)
+
   constructor(
     private readonly jwtService: JwtService,
     private readonly registerUseCase: RegisterUseCase,
@@ -69,6 +75,7 @@ export class UsersController {
     private readonly uploadStudentProfileUseCase: UploadStudentProfileUseCase,
     private readonly forgotPasswordUseCase: ForgotPasswordUseCase,
     private readonly resetPasswordUseCase: ResetPasswordUseCase,
+    private readonly env: EnvService,
   ) {}
 
   @Public()
@@ -180,7 +187,7 @@ export class UsersController {
   @ApiResponse({
     status: 200,
     description: 'Perfil encontrado e retornado com sucesso.',
-    type: UserResponseDto,
+    type: PublicProfileResponseDto,
   })
   @ApiResponse({
     status: 404,
@@ -188,7 +195,7 @@ export class UsersController {
   })
   async getProfile(
     @Param('username') username: string,
-  ): Promise<UserResponseDto> {
+  ): Promise<PublicProfileResponseDto> {
     const result = await this.getProfileUseCase.execute({ username })
 
     if (result.isLeft()) {
@@ -199,7 +206,7 @@ export class UsersController {
       throw new BadRequestException(error.message)
     }
 
-    return UserPresenter.toHTTP(result.value)
+    return UserPresenter.publicProfileToHTTP(result.value)
   }
 
   @Put('profiles/:studentId')
@@ -320,7 +327,7 @@ export class UsersController {
   @ApiResponse({
     status: 200,
     description: 'Detalhes do estudante retornados com sucesso.',
-    type: UserResponseDto,
+    type: PublicProfileResponseDto,
   })
   @ApiResponse({
     status: 404,
@@ -328,7 +335,7 @@ export class UsersController {
   })
   async getStudentDetails(
     @Param('studentId') studentId: string,
-  ): Promise<UserResponseDto> {
+  ): Promise<PublicProfileResponseDto> {
     const result = await this.getProfileUseCase.execute({
       userId: studentId,
     })
@@ -341,7 +348,7 @@ export class UsersController {
       throw new BadRequestException(error.message)
     }
 
-    return UserPresenter.toHTTP(result.value)
+    return UserPresenter.publicProfileToHTTP(result.value)
   }
 
   @Post('profile-images/:username')
@@ -448,29 +455,51 @@ export class UsersController {
 
   @Public()
   @Post('password/forgot')
+  @UseGuards(PasswordRecoveryThrottlerGuard)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Solicitar recuperação de senha',
     description:
-      'Envia um email com um token para recuperação de senha caso o email esteja cadastrado.',
+      'Envia um email com um link para redefinir a senha caso o email esteja cadastrado.',
   })
   @ApiResponse({
     status: 200,
     description: 'Email de recuperação enviado (se o usuário existir).',
     type: MessageResponseDto,
   })
-  async forgotPassword(
-    @Body() dto: ForgotPasswordDto,
-  ): Promise<MessageResponseDto> {
-    await this.forgotPasswordUseCase.execute({
-      email: dto.email,
+  @ApiResponse({
+    status: 429,
+    description: 'Pedidos demais vindos do mesmo endereço. Tente mais tarde.',
+  })
+  forgotPassword(@Body() dto: ForgotPasswordDto): MessageResponseDto {
+    // Not awaited: the response, its timing included, must be the same whether
+    // or not the email is registered.
+    this.sendPasswordResetLink(dto.email).catch((error: Error) => {
+      // The message of a database error carries the query's values, password
+      // hash included. Its cause has the reason without them.
+      const reason = error.cause instanceof Error ? error.cause : error
+      this.logger.error(`Password reset email failed: ${reason.message}`)
     })
 
-    // Always return OK to prevent email enumeration
     return {
       message:
         'Se o email estiver cadastrado, você receberá instruções para recuperar sua senha.',
     }
+  }
+
+  private async sendPasswordResetLink(email: string): Promise<void> {
+    const isProduction = this.env.get('NODE_ENV') === 'production'
+    const webUrl =
+      this.env.get('WEB_URL') || (isProduction ? '' : 'http://localhost:3000')
+
+    if (!webUrl) {
+      throw new Error('WEB_URL must be set to build the password reset link')
+    }
+
+    await this.forgotPasswordUseCase.execute({
+      email,
+      resetPageUrl: new URL('/reset-password', webUrl).toString(),
+    })
   }
 
   @Public()
