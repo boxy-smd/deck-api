@@ -1,6 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { Transform, Type } from 'class-transformer'
-import { IsArray, IsInt, IsOptional, IsString, Min } from 'class-validator'
+import {
+  IsArray,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Min,
+} from 'class-validator'
 
 export class FetchPostsDto {
   @ApiProperty({
@@ -44,7 +51,7 @@ export class FilterPostsDto {
     example: 'uuid',
   })
   @IsOptional()
-  @IsString()
+  @IsUUID()
   subjectId?: string
 
   @ApiProperty({
@@ -56,7 +63,7 @@ export class FilterPostsDto {
   @IsOptional()
   @Transform(({ value }) => (Array.isArray(value) ? value : [value]))
   @IsArray()
-  @IsString({ each: true })
+  @IsUUID(undefined, { each: true, message: 'ID da trilha inválido.' })
   trailsIds?: string[]
 
   @ApiProperty({
@@ -115,7 +122,7 @@ export class FilterPostsDto {
     example: 'uuid',
   })
   @IsOptional()
-  @IsString()
+  @IsUUID()
   authorId?: string
 
   @ApiProperty({

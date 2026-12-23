@@ -37,7 +37,7 @@ import { UploadRichTextImageUseCase } from '@/@core/application/projects/use-cas
 import { Public } from '@/@presentation/modules/auth/decorators/public.decorator'
 import { JwtAuthGuard } from '@/@presentation/modules/auth/guards/jwt-auth.guard'
 import { ProjectPresenter } from '@/@presentation/presenters/project'
-import type { FetchPostsDto, FilterPostsDto } from '../dto/fetch-posts.dto'
+import { FetchPostsDto, FilterPostsDto } from '../dto/fetch-posts.dto'
 import {
   ProjectDetailsResponseDto,
   ProjectsListResponseDto,
@@ -233,7 +233,7 @@ export class ProjectsController {
   @ApiOperation({
     summary: 'Buscar e filtrar publicações',
     description:
-      'Busca projetos com filtros avançados: título, professor, tags, disciplina, trilhas, semestre e ano. Suporta paginação.',
+      'Busca projetos com filtros avançados: título, professor, tags, disciplina, trilhas, semestre e ano. Os filtros se somam: só voltam projetos que atendem a todos. Com várias trilhas, basta o projeto ter uma delas. Suporta paginação.',
   })
   @ApiResponse({
     status: 200,
