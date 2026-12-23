@@ -9,6 +9,7 @@ import { InMemoryUsersRepository } from 'test/repositories/users-repository'
 import type { UsersRepository } from '@/@core/application/users/repositories/users-repository'
 import type { Project } from '@/@core/domain/projects/entities/project'
 import type { Trail } from '@/@core/domain/projects/entities/trail'
+import { ProjectStatus } from '@/@core/domain/projects/value-objects/project-status'
 import type { User } from '@/@core/domain/users/entities/user'
 import { ResourceNotFoundError } from '@/@shared/kernel/errors/resource-not-found.error'
 import { CommentsRepository } from '../../interactions/repositories/comments-repository'
@@ -48,6 +49,7 @@ describe('get project use case', () => {
 
     project = makeProject({
       authorId: author.id,
+      status: ProjectStatus.PUBLISHED,
       trails: new Set([trail.id]),
     })
 
@@ -72,6 +74,30 @@ describe('get project use case', () => {
         description: project.description,
       }),
     )
+  })
+
+  it.each([
+    ProjectStatus.DRAFT,
+    ProjectStatus.ARCHIVED,
+  ])('should return a project with status %s only to its author', async status => {
+    const unpublished = makeProject({ authorId: author.id, status })
+    await projectsRepository.create(unpublished)
+
+    const projectId = unpublished.id.toString()
+
+    for (const viewerId of [undefined, 'another-student-id']) {
+      const result = await sut.execute({ projectId, viewerId })
+
+      expect(result.isLeft()).toBe(true)
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+
+    const result = await sut.execute({
+      projectId,
+      viewerId: author.id.toString(),
+    })
+
+    expect(result.isRight()).toBe(true)
   })
 
   it('should not be able to get a non existing project', async () => {
