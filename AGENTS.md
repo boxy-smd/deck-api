@@ -165,7 +165,7 @@ src/
 ### Backend Framework
 - **NestJS** - Framework Node.js progressivo
 - **TypeScript** - Linguagem tipada
-- **Node.js 20+** - Runtime
+- **Node.js 22+** - Runtime
 
 ### Banco de Dados
 - **PostgreSQL** - Banco de dados relacional
