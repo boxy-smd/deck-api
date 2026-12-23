@@ -26,6 +26,8 @@ Deck é uma aplicação que servirá como repositório de trabalhos realizados p
 > - **`GET` /students** _Lista os estudantes._
 > - **`GET` /profiles** _Obtém o perfil de um estudante._
 > - **`PUT` /profiles** _Edita o perfil de um estudante._
+> - **`POST` /password/forgot** _Envia por e-mail o link para redefinir a senha._
+> - **`POST` /password/reset** _Redefine a senha com o código do link._
 
 ## Projetos
 
@@ -158,7 +160,12 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/deck_dev
 SUPABASE_URL=
 SUPABASE_SERVICE_ROLE_KEY=
 SUPABASE_BUCKET=uploads
+WEB_URL=http://localhost:3000
+RESEND_API_KEY=
+EMAIL_FROM=
 ```
+
+Os e-mails de recuperação de senha saem pelo [Resend](https://resend.com). Em desenvolvimento, sem `RESEND_API_KEY`, eles aparecem no console. Em produção, `WEB_URL`, `RESEND_API_KEY` e `EMAIL_FROM` são obrigatórias para o envio, e o endereço em `EMAIL_FROM` precisa ser de um domínio verificado no Resend. No Render, crie as três na aba Environment do serviço. Se uma faltar, a API continua no ar e registra o motivo no log a cada pedido.
 
 ### Comandos Docker
 
