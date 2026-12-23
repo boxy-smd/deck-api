@@ -52,6 +52,7 @@ import { ResetPasswordDto } from '../dto/reset-password.dto'
 import {
   MessageResponseDto,
   ProfileUpdateResponseDto,
+  PublicProfileResponseDto,
   TokenResponseDto,
   UserIdResponseDto,
   UserResponseDto,
@@ -186,7 +187,7 @@ export class UsersController {
   @ApiResponse({
     status: 200,
     description: 'Perfil encontrado e retornado com sucesso.',
-    type: UserResponseDto,
+    type: PublicProfileResponseDto,
   })
   @ApiResponse({
     status: 404,
@@ -194,7 +195,7 @@ export class UsersController {
   })
   async getProfile(
     @Param('username') username: string,
-  ): Promise<UserResponseDto> {
+  ): Promise<PublicProfileResponseDto> {
     const result = await this.getProfileUseCase.execute({ username })
 
     if (result.isLeft()) {
@@ -205,7 +206,7 @@ export class UsersController {
       throw new BadRequestException(error.message)
     }
 
-    return UserPresenter.toHTTP(result.value)
+    return UserPresenter.publicProfileToHTTP(result.value)
   }
 
   @Put('profiles/:studentId')
@@ -326,7 +327,7 @@ export class UsersController {
   @ApiResponse({
     status: 200,
     description: 'Detalhes do estudante retornados com sucesso.',
-    type: UserResponseDto,
+    type: PublicProfileResponseDto,
   })
   @ApiResponse({
     status: 404,
@@ -334,7 +335,7 @@ export class UsersController {
   })
   async getStudentDetails(
     @Param('studentId') studentId: string,
-  ): Promise<UserResponseDto> {
+  ): Promise<PublicProfileResponseDto> {
     const result = await this.getProfileUseCase.execute({
       userId: studentId,
     })
@@ -347,7 +348,7 @@ export class UsersController {
       throw new BadRequestException(error.message)
     }
 
-    return UserPresenter.toHTTP(result.value)
+    return UserPresenter.publicProfileToHTTP(result.value)
   }
 
   @Post('profile-images/:username')
