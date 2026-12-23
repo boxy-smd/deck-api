@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { eq, ilike } from 'drizzle-orm'
+import { and, desc, eq, ilike, isNull, lte, or, sql } from 'drizzle-orm'
 import { NodePgDatabase } from 'drizzle-orm/node-postgres'
-import { UsersRepository } from '@/@core/application/users/repositories/users-repository'
+import {
+  ClaimPasswordResetParams,
+  UsersRepository,
+} from '@/@core/application/users/repositories/users-repository'
 import { User } from '@/@core/domain/users/entities/user'
 import { DRIZZLE } from '../drizzle.provider'
 import { DrizzleUserMapper } from '../mappers/drizzle-user-mapper'
@@ -88,8 +91,9 @@ export class DrizzleUsersRepository implements UsersRepository {
           passwordHash: entity.passwordHash,
           about: entity.about,
           profileUrl: entity.profileUrl,
-          passwordResetToken: entity.passwordResetToken,
-          passwordResetExpires: entity.passwordResetExpires,
+          // Drizzle skips undefined, so null is what clears a used token.
+          passwordResetToken: entity.passwordResetToken ?? null,
+          passwordResetExpires: entity.passwordResetExpires ?? null,
           role: entity.role,
           status: entity.status,
           updatedAt: new Date(),
@@ -164,7 +168,9 @@ export class DrizzleUsersRepository implements UsersRepository {
 
   async findByEmail(email: string): Promise<User | null> {
     const result = await this.drizzle.query.users.findFirst({
-      where: eq(users.email, email),
+      where: eq(sql`lower(${users.email})`, email.toLowerCase()),
+      // Old accounts may differ only by case, so an exact match comes first.
+      orderBy: desc(eq(users.email, email)),
       with: {
         studentProfile: true,
         trails: { with: { trail: true } },
@@ -207,5 +213,28 @@ export class DrizzleUsersRepository implements UsersRepository {
     })
     if (!result) return null
     return DrizzleUserMapper.toEntity(result)
+  }
+
+  async claimPasswordReset({
+    userId,
+    tokenHash,
+    expiresAt,
+    onlyIfExpiresBefore,
+  }: ClaimPasswordResetParams): Promise<boolean> {
+    const claimed = await this.drizzle
+      .update(users)
+      .set({ passwordResetToken: tokenHash, passwordResetExpires: expiresAt })
+      .where(
+        and(
+          eq(users.id, userId),
+          or(
+            isNull(users.passwordResetExpires),
+            lte(users.passwordResetExpires, onlyIfExpiresBefore),
+          ),
+        ),
+      )
+      .returning({ id: users.id })
+
+    return claimed.length > 0
   }
 }
