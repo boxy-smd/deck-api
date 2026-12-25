@@ -7,7 +7,7 @@ import {
 @Injectable()
 export class ConsoleEmailService implements EmailService {
   send({ to, subject, body }: SendEmailParams): Promise<void> {
-    console.log('--- EMAIL SENT ---')
+    console.log('--- EMAIL (console: defina SMTP_HOST para enviar de verdade) ---')
     console.log(`To: ${to}`)
     console.log(`Subject: ${subject}`)
     console.log(`Body: ${body}`)

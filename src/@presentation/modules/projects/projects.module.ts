@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
 import { FetchProfessorsUseCase } from '@/@core/application/professors/use-cases/fetch-professors'
+import { ArchiveProjectUseCase } from '@/@core/application/projects/use-cases/archive-project'
 import { DeleteProjectUseCase } from '@/@core/application/projects/use-cases/delete-project'
 import { GetProjectUseCase } from '@/@core/application/projects/use-cases/get-project'
 import { ListDraftsUseCase } from '@/@core/application/projects/use-cases/list-drafts'
@@ -26,6 +27,7 @@ import { ProjectsController } from './controllers/projects.controller'
     TrailsController,
   ],
   providers: [
+    ArchiveProjectUseCase,
     DeleteProjectUseCase,
     GetProjectUseCase,
     ListDraftsUseCase,

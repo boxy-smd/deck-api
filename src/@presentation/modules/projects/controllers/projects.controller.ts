@@ -10,6 +10,7 @@ import {
   HttpStatus,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Query,
   Request,
@@ -26,6 +27,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger'
+import { ArchiveProjectUseCase } from '@/@core/application/projects/use-cases/archive-project'
 import { DeleteProjectUseCase } from '@/@core/application/projects/use-cases/delete-project'
 import { GetProjectUseCase } from '@/@core/application/projects/use-cases/get-project'
 import { ListDraftsUseCase } from '@/@core/application/projects/use-cases/list-drafts'
@@ -55,6 +57,12 @@ const ACCEPTED_RICH_TEXT_IMAGE_TYPES = new Set([
 
 const MAX_RICH_TEXT_IMAGE_SIZE_BYTES = 5 * 1024 * 1024
 
+// O DTO entra como `import type`, então o @Transform dele não roda: com um
+// único valor na query (?tags=x) chega uma string, não um array.
+function toArray(value?: string | string[]) {
+  return value === undefined ? undefined : [value].flat()
+}
+
 @ApiTags('Projetos')
 @Controller()
 export class ProjectsController {
@@ -65,6 +73,7 @@ export class ProjectsController {
     private readonly searchProjectsUseCase: SearchProjectsUseCase,
     private readonly getProjectUseCase: GetProjectUseCase,
     private readonly deleteProjectUseCase: DeleteProjectUseCase,
+    private readonly archiveProjectUseCase: ArchiveProjectUseCase,
     private readonly uploadProjectBannerUseCase: UploadProjectBannerUseCase,
     private readonly uploadRichTextImageUseCase: UploadRichTextImageUseCase,
   ) {}
@@ -250,9 +259,9 @@ export class ProjectsController {
     const result = await this.searchProjectsUseCase.execute({
       title: filter.title,
       professorName: filter.professorName,
-      tags: filter.tags,
+      tags: toArray(filter.tags),
       subjectId: filter.subjectId,
-      trailsIds: filter.trailsIds,
+      trailsIds: toArray(filter.trailsIds),
       semester: filter.semester,
       publishedYear: filter.publishedYear,
       authorId: filter.authorId,
@@ -333,6 +342,48 @@ export class ProjectsController {
     @Request() req: { user: { userId: string } },
   ): Promise<void> {
     const result = await this.deleteProjectUseCase.execute({
+      projectId,
+      studentId: req.user.userId,
+    })
+
+    if (result.isLeft()) {
+      const error = result.value
+      if (error.statusCode === 404) {
+        throw new NotFoundException(error.message)
+      }
+      if (error.statusCode === 403) {
+        throw new ForbiddenException(error.message)
+      }
+      throw new BadRequestException(error.message)
+    }
+  }
+
+  @Patch('projects/:projectId/archive')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Arquivar projeto',
+    description:
+      'Arquiva um projeto, removendo-o das listagens públicas sem excluí-lo. Apenas o autor do projeto pode arquivá-lo.',
+  })
+  @ApiResponse({
+    status: 204,
+    description: 'Projeto arquivado com sucesso.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Acesso negado. Apenas o autor pode arquivar o projeto.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Projeto não encontrado.',
+  })
+  async archiveProject(
+    @Param('projectId') projectId: string,
+    @Request() req: { user: { userId: string } },
+  ): Promise<void> {
+    const result = await this.archiveProjectUseCase.execute({
       projectId,
       studentId: req.user.userId,
     })

@@ -1,7 +1,12 @@
 import { ValidationPipe } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
+import type { NestExpressApplication } from '@nestjs/platform-express'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { EnvService } from '@/@infra/config/env/env.service'
+import {
+  LOCAL_UPLOADS_DIR,
+  LOCAL_UPLOADS_ROUTE,
+} from '@/@infra/storage/local/storage-uploader'
 import { AppModule } from './app.module'
 
 async function bootstrap() {
@@ -10,7 +15,7 @@ async function bootstrap() {
   console.log('📍 PORT:', process.env.PORT)
 
   try {
-    const app = await NestFactory.create(AppModule, {
+    const app = await NestFactory.create<NestExpressApplication>(AppModule, {
       logger:
         process.env.NODE_ENV === 'production'
           ? ['error', 'warn', 'log']
@@ -50,6 +55,11 @@ async function bootstrap() {
 
     const configService = app.get(EnvService)
     const port = configService.get('PORT')
+
+    if (configService.get('STORAGE_DRIVER') === 'local') {
+      app.useStaticAssets(LOCAL_UPLOADS_DIR, { prefix: LOCAL_UPLOADS_ROUTE })
+      console.log('📁 Using local storage at:', LOCAL_UPLOADS_DIR)
+    }
 
     console.log('✅ Config service loaded, port:', port)
 

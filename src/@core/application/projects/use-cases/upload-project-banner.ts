@@ -36,8 +36,14 @@ export class UploadProjectBannerUseCase {
 
     const { downloadUrl } = await this.bannersUploader.upload(image, path)
 
+    // O arquivo é sobrescrito sempre no mesmo caminho, então a URL pública
+    // não muda entre uploads. O parâmetro de versão evita que navegador/CDN
+    // continuem exibindo a capa antiga em cache.
+    const versionedUrl = new URL(downloadUrl)
+    versionedUrl.searchParams.set('v', Date.now().toString())
+
     project.editInfo({
-      bannerUrl: downloadUrl,
+      bannerUrl: versionedUrl.toString(),
     })
 
     await this.projectsRepository.save(project)
