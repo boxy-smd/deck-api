@@ -4,14 +4,15 @@ import {
   SendEmailParams,
 } from '@/@core/application/services/email-service'
 
+/** Prints the email instead of sending it. Never used in production. */
 @Injectable()
 export class ConsoleEmailService implements EmailService {
-  send({ to, subject, body }: SendEmailParams): Promise<void> {
-    console.log('--- EMAIL (console: defina SMTP_HOST para enviar de verdade) ---')
+  send({ to, subject, text }: SendEmailParams): Promise<void> {
+    console.log('--- EMAIL (not sent) ---')
     console.log(`To: ${to}`)
     console.log(`Subject: ${subject}`)
-    console.log(`Body: ${body}`)
-    console.log('------------------')
+    console.log(text)
+    console.log('------------------------')
     return Promise.resolve()
   }
 }

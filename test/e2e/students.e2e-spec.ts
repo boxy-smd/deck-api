@@ -241,4 +241,57 @@ describe('Students E2E', () => {
     expect(response.body.profile.semester).toBe(5)
     expect(response.body.profile).toBeDefined()
   })
+
+  it('should return the email only to the account owner', async () => {
+    const email = 'joao@alu.ufc.br'
+    const server = app.getHttpServer()
+
+    const registerResponse = await request(server)
+      .post('/students')
+      .send({
+        name: 'João Silva',
+        username: 'joaosilva',
+        email,
+        password: 'senha123',
+        semester: 3,
+        trailsIds: [],
+      })
+      .expect(201)
+
+    const studentId = registerResponse.body.user_id
+
+    const loginResponse = await request(server)
+      .post('/sessions')
+      .send({ email, password: 'senha123' })
+      .expect(200)
+
+    expect(loginResponse.body.user.email).toBe(email)
+
+    const publicRoutes = [
+      '/profiles/joaosilva',
+      `/students/${studentId}`,
+      '/students',
+    ]
+
+    for (const route of publicRoutes) {
+      const response = await request(server).get(route).expect(200)
+
+      expect(response.text).toContain('joaosilva')
+      expect(response.text).not.toContain(email)
+      expect(response.text).not.toContain('"email"')
+    }
+
+    const meResponse = await request(server)
+      .get('/students/me')
+      .set('Authorization', `Bearer ${loginResponse.body.token}`)
+      .expect(200)
+
+    expect(meResponse.body).toMatchObject({
+      id: studentId,
+      username: 'joaosilva',
+      email,
+    })
+
+    await request(server).get('/students/me').expect(401)
+  })
 })

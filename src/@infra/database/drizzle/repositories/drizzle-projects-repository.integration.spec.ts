@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -237,6 +238,46 @@ describe('DrizzleProjectsRepository (Integration)', () => {
 
       const projects = await repository.findAll()
       expect(projects).toHaveLength(3)
+    })
+  })
+
+  describe('findManyProjectDTOsByQuery()', () => {
+    it('should keep the order of projects from the same year when one is edited', async () => {
+      const author = await makeUser({ profile: undefined })
+      await usersRepository.create(author)
+
+      const projects = ['Oldest', 'Middle', 'Newest'].map(title =>
+        makeProject({
+          title,
+          publishedYear: 2026,
+          status: ProjectStatus.PUBLISHED,
+          authorId: author.id,
+          trails: new Set(),
+          professors: new Set(),
+        }),
+      )
+
+      for (const [index, project] of projects.entries()) {
+        await repository.create(project)
+        await db
+          .update(schema.projects)
+          .set({ createdAt: new Date(2026, 0, index + 1) })
+          .where(eq(schema.projects.id, project.id.toString()))
+      }
+
+      async function listTitles() {
+        const found = await repository.findManyProjectDTOsByQuery({
+          publishedYear: 2026,
+        })
+
+        return found.map(project => project.title)
+      }
+
+      expect(await listTitles()).toEqual(['Newest', 'Middle', 'Oldest'])
+
+      await repository.save(projects[2])
+
+      expect(await listTitles()).toEqual(['Newest', 'Middle', 'Oldest'])
     })
   })
 

@@ -135,7 +135,7 @@ export class CommentsController {
   @ApiOperation({
     summary: 'Excluir comentário',
     description:
-      'Remove um comentário de um projeto. Apenas o autor do comentário pode excluí-lo.',
+      'Remove um comentário de um projeto. Apenas o autor do comentário ou o autor do projeto pode excluí-lo.',
   })
   @ApiResponse({
     status: 204,
@@ -143,7 +143,8 @@ export class CommentsController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Acesso negado. Apenas o autor pode excluir o comentário.',
+    description:
+      'Acesso negado. Apenas o autor do comentário ou do projeto pode excluí-lo.',
   })
   @ApiResponse({
     status: 404,

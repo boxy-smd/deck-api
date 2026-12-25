@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import { ProjectsRepository } from '@/@core/application/projects/repositories/projects-repository'
 import { UsersRepository } from '@/@core/application/users/repositories/users-repository'
 import { type Either, left, right } from '@/@shared/kernel/either'
 import { ForbiddenError } from '@/@shared/kernel/errors/forbidden.error'
@@ -21,6 +22,7 @@ export class DeleteCommentUseCase {
   constructor(
     private readonly commentsRepository: CommentsRepository,
     private readonly usersRepository: UsersRepository,
+    private readonly projectsRepository: ProjectsRepository,
   ) {}
 
   async execute({
@@ -54,7 +56,11 @@ export class DeleteCommentUseCase {
       )
     }
 
-    if (comment.authorId.toString() !== authorId) {
+    const isCommentAuthor = comment.authorId.toString() === authorId
+
+    if (
+      !(isCommentAuthor || (await this.isProjectAuthor(projectId, authorId)))
+    ) {
       return left(
         new ForbiddenError(
           'Você não tem permissão para deletar este comentário.',
@@ -65,5 +71,14 @@ export class DeleteCommentUseCase {
     await this.commentsRepository.delete(comment)
 
     return right(undefined)
+  }
+
+  private async isProjectAuthor(
+    projectId: string,
+    userId: string,
+  ): Promise<boolean> {
+    const project = await this.projectsRepository.findById(projectId)
+
+    return project?.authorId.toString() === userId
   }
 }

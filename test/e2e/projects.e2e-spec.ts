@@ -25,6 +25,7 @@ describe('Projects E2E', () => {
   let app: INestApplication
   let db: ReturnType<typeof getDrizzleInstance>
   let authToken: string
+  let seed: Awaited<ReturnType<typeof seedCommonData>>
   let uploadSpy: ReturnType<typeof vi.spyOn>
 
   beforeAll(async () => {
@@ -43,7 +44,7 @@ describe('Projects E2E', () => {
 
   beforeEach(async () => {
     await clearDatabase(db)
-    await seedCommonData(db)
+    seed = await seedCommonData(db)
 
     // Register and authenticate student
     await request(app.getHttpServer()).post('/students').send({
@@ -139,6 +140,101 @@ describe('Projects E2E', () => {
     expect(response.body).toHaveProperty('id')
     expect(response.body.title).toBe('Projeto para Buscar')
     expect(response.body.description).toBe('Descrição')
+  })
+
+  describe('search filters', () => {
+    async function search(query: Record<string, string | string[]>) {
+      const response = await request(app.getHttpServer())
+        .get('/posts/search')
+        .query(query)
+        .expect(200)
+
+      return response.body.posts
+        .map((post: { title: string }) => post.title)
+        .sort()
+    }
+
+    beforeEach(async () => {
+      const [design, audiovisual] = seed.trails
+      const [programming, interfaces] = seed.subjects
+      const posts = [
+        ['Jogo A', 3, 2026, design.id, programming.id],
+        ['Jogo B', 5, 2025, audiovisual.id, interfaces.id],
+        ['Site C', 3, 2024, design.id, programming.id],
+      ]
+
+      for (const [
+        title,
+        semester,
+        publishedYear,
+        trailId,
+        subjectId,
+      ] of posts) {
+        await request(app.getHttpServer())
+          .post('/projects')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({
+            title,
+            description: 'Descrição',
+            semester,
+            publishedYear,
+            trailsIds: [trailId],
+            subjectId,
+          })
+          .expect(201)
+      }
+    })
+
+    it('should filter by one trail', async () => {
+      const [design] = seed.trails
+
+      expect(await search({ trailsIds: design.id })).toEqual([
+        'Jogo A',
+        'Site C',
+      ])
+    })
+
+    it('should return projects from any of the selected trails', async () => {
+      const [design, audiovisual, systems] = seed.trails
+
+      expect(await search({ trailsIds: [audiovisual.id, systems.id] })).toEqual(
+        ['Jogo B'],
+      )
+      expect(await search({ trailsIds: [design.id, audiovisual.id] })).toEqual([
+        'Jogo A',
+        'Jogo B',
+        'Site C',
+      ])
+    })
+
+    it('should combine the title with the other filters', async () => {
+      const [design] = seed.trails
+      const [, interfaces] = seed.subjects
+
+      expect(await search({ title: 'jogo' })).toEqual(['Jogo A', 'Jogo B'])
+      expect(await search({ title: 'jogo', semester: '3' })).toEqual(['Jogo A'])
+      expect(await search({ title: 'jogo', publishedYear: '2025' })).toEqual([
+        'Jogo B',
+      ])
+      expect(await search({ title: 'jogo', subjectId: interfaces.id })).toEqual(
+        ['Jogo B'],
+      )
+      expect(await search({ title: 'jogo', trailsIds: design.id })).toEqual([
+        'Jogo A',
+      ])
+      expect(await search({ title: 'site', semester: '5' })).toEqual([])
+    })
+
+    it.each([
+      { trailsIds: 'design' },
+      { subjectId: 'programacao' },
+      { semester: 'abc' },
+    ])('should respond 400 to the invalid filter %o', async query => {
+      await request(app.getHttpServer())
+        .get('/posts/search')
+        .query(query)
+        .expect(400)
+    })
   })
 
   it('should upload rich text image when authenticated', async () => {

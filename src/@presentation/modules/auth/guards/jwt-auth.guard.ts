@@ -9,16 +9,28 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     super()
   }
 
-  canActivate(context: ExecutionContext) {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+  /**
+   * Public routes accept anyone, but a valid token still identifies the
+   * caller. A missing, invalid or expired token means an anonymous visitor.
+   */
+  handleRequest<TUser>(
+    err: unknown,
+    user: TUser | false,
+    info: unknown,
+    context: ExecutionContext,
+    status?: unknown,
+  ): TUser {
+    if (this.isPublic(context)) {
+      return (err || !user ? undefined : user) as TUser
+    }
+
+    return super.handleRequest(err, user, info, context, status)
+  }
+
+  private isPublic(context: ExecutionContext) {
+    return this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),
     ])
-
-    if (isPublic) {
-      return true
-    }
-
-    return super.canActivate(context)
   }
 }

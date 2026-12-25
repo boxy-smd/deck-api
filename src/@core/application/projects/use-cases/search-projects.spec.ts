@@ -1,4 +1,5 @@
 import { makeProject } from 'test/factories/make-project'
+import { makeTrail } from 'test/factories/make-trail'
 import { makeUser } from 'test/factories/make-user'
 import { InMemoryProjectsRepository } from 'test/repositories/projects-repository'
 import { InMemorySubjectsRepository } from 'test/repositories/subjects-repository'
@@ -108,6 +109,50 @@ describe('search projects use case', () => {
       expect(result.value.items).toHaveLength(1)
       expect(result.value.items[0].publishedYear).toBe(2024)
       expect(result.value.items[0].semester).toBe(1)
+    }
+  })
+
+  it('should only return projects that match every filter', async () => {
+    const trail = makeTrail()
+    const filters = {
+      title: 'Jogo',
+      semester: 3,
+      publishedYear: 2026,
+      trails: new Set([trail.id]),
+    }
+    const variations = [
+      {},
+      { title: 'Site' },
+      { semester: 4 },
+      { publishedYear: 2025 },
+      { trails: new Set([makeTrail().id]) },
+    ]
+
+    for (const variation of variations) {
+      const project = makeProject({
+        ...filters,
+        ...variation,
+        authorId: author.id,
+      })
+      project.post()
+      await projectsRepository.create(project)
+    }
+
+    const result = await sut.execute({
+      title: 'jogo',
+      semester: 3,
+      publishedYear: 2026,
+      trailsIds: [trail.id.toString()],
+    })
+
+    expect(result.isRight()).toBe(true)
+    if (result.isRight()) {
+      expect(result.value.total).toBe(1)
+      expect(result.value.items[0]).toMatchObject({
+        title: 'Jogo',
+        semester: 3,
+        publishedYear: 2026,
+      })
     }
   })
 

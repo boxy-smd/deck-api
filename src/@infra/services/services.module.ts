@@ -1,11 +1,8 @@
 import { Module } from '@nestjs/common'
-import { AppLinks } from '@/@core/application/services/app-links'
 import { EmailService } from '@/@core/application/services/email-service'
 import { EnvModule } from '../config/env/env.module'
 import { EnvService } from '../config/env/env.service'
-import { ConsoleEmailService } from './email/console-email-service'
-import { SmtpEmailService } from './email/smtp-email-service'
-import { EnvAppLinks } from './links/env-app-links'
+import { createEmailService } from './email/create-email-service'
 
 @Module({
   imports: [EnvModule],
@@ -13,17 +10,9 @@ import { EnvAppLinks } from './links/env-app-links'
     {
       provide: EmailService,
       inject: [EnvService],
-      // Sem SMTP configurado, os e-mails vão para o console (desenvolvimento).
-      useFactory: (env: EnvService) =>
-        env.get('SMTP_HOST')
-          ? new SmtpEmailService(env)
-          : new ConsoleEmailService(),
-    },
-    {
-      provide: AppLinks,
-      useClass: EnvAppLinks,
+      useFactory: createEmailService,
     },
   ],
-  exports: [EmailService, AppLinks],
+  exports: [EmailService],
 })
 export class ServicesModule {}

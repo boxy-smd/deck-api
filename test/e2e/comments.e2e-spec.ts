@@ -126,4 +126,67 @@ describe('Comments E2E', () => {
 
     expect(listRes.body.comments).toHaveLength(0)
   })
+
+  describe('comment from another student', () => {
+    let commentId: string
+    let otherTokens: string[]
+
+    beforeEach(async () => {
+      otherTokens = []
+
+      for (const username of ['visitante', 'terceiro']) {
+        const credentials = {
+          email: `${username}@alu.ufc.br`,
+          password: 'senha123',
+        }
+
+        await request(app.getHttpServer())
+          .post('/students')
+          .send({
+            ...credentials,
+            name: 'Estudante Teste',
+            username,
+            semester: 3,
+            trailsIds: [],
+          })
+          .expect(201)
+
+        const response = await request(app.getHttpServer())
+          .post('/sessions')
+          .send(credentials)
+          .expect(200)
+
+        otherTokens.push(response.body.token)
+      }
+
+      const response = await request(app.getHttpServer())
+        .post(`/projects/${projectId}/comments`)
+        .set('Authorization', `Bearer ${otherTokens[0]}`)
+        .send({ content: 'Comentário de visitante' })
+        .expect(201)
+
+      commentId = response.body.comment_id
+    })
+
+    async function deleteAs(token: string, status: number) {
+      await request(app.getHttpServer())
+        .delete(`/projects/${projectId}/comments/${commentId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(status)
+
+      const response = await request(app.getHttpServer())
+        .get(`/projects/${projectId}/comments`)
+        .expect(200)
+
+      return response.body.comments
+    }
+
+    it('should be deleted by the project author', async () => {
+      expect(await deleteAs(authToken, 204)).toHaveLength(0)
+    })
+
+    it('should not be deleted by a third person', async () => {
+      expect(await deleteAs(otherTokens[1], 403)).toHaveLength(1)
+    })
+  })
 })

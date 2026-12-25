@@ -1,4 +1,7 @@
-import type { UsersRepository } from '@/@core/application/users/repositories/users-repository'
+import type {
+  ClaimPasswordResetParams,
+  UsersRepository,
+} from '@/@core/application/users/repositories/users-repository'
 import type { User } from '@/@core/domain/users/entities/user'
 
 export class InMemoryUsersRepository implements UsersRepository {
@@ -6,7 +9,9 @@ export class InMemoryUsersRepository implements UsersRepository {
 
   findByEmail(email: string): Promise<User | null> {
     return Promise.resolve(
-      this.items.find(item => item.props.email.value === email) || null,
+      this.items.find(
+        item => item.props.email.value.toLowerCase() === email.toLowerCase(),
+      ) || null,
     )
   }
 
@@ -85,5 +90,22 @@ export class InMemoryUsersRepository implements UsersRepository {
     return Promise.resolve(
       this.items.find(item => item.passwordResetToken === token) || null,
     )
+  }
+
+  claimPasswordReset({
+    userId,
+    tokenHash,
+    expiresAt,
+    onlyIfExpiresBefore,
+  }: ClaimPasswordResetParams): Promise<boolean> {
+    const user = this.items.find(item => item.id.toString() === userId)
+    const current = user?.passwordResetExpires
+
+    if (!user || (current && current > onlyIfExpiresBefore)) {
+      return Promise.resolve(false)
+    }
+
+    user.setPasswordResetToken(tokenHash, expiresAt)
+    return Promise.resolve(true)
   }
 }

@@ -1,17 +1,22 @@
 import { extname } from 'node:path'
 import { Injectable } from '@nestjs/common'
 import { type Either, left, right } from '@/@shared/kernel/either'
+import { ForbiddenError } from '@/@shared/kernel/errors/forbidden.error'
 import { ResourceNotFoundError } from '@/@shared/kernel/errors/resource-not-found.error'
 import { StorageUploader } from '../../users/storage/uploader'
 import { ProjectsRepository } from '../repositories/projects-repository'
 
 interface UploadProjectBannerUseCaseRequest {
+  studentId: string
   projectId: string
   filename: string
   image: Buffer
 }
 
-type UploadProjectBannerUseCaseResponse = Either<ResourceNotFoundError, void>
+type UploadProjectBannerUseCaseResponse = Either<
+  ForbiddenError | ResourceNotFoundError,
+  void
+>
 
 @Injectable()
 export class UploadProjectBannerUseCase {
@@ -24,11 +29,20 @@ export class UploadProjectBannerUseCase {
     filename,
     image,
     projectId,
+    studentId,
   }: UploadProjectBannerUseCaseRequest): Promise<UploadProjectBannerUseCaseResponse> {
     const project = await this.projectsRepository.findById(projectId)
 
     if (!project) {
       return left(new ResourceNotFoundError('Project not found.'))
+    }
+
+    if (project.authorId.toString() !== studentId) {
+      return left(
+        new ForbiddenError(
+          'Você não tem permissão para alterar o banner deste projeto.',
+        ),
+      )
     }
 
     const extension = extname(filename)
