@@ -35,7 +35,10 @@ describe('upload student profile use case', () => {
     })
 
     expect(result.isRight()).toBe(true)
-    expect(student.profileUrl).toBe(downloadUrl)
+    // A URL ganha uma versão (?v=) para não exibir a imagem antiga em cache.
+    const url = new URL(student.profileUrl ?? '')
+    expect(url.origin + url.pathname).toBe(downloadUrl)
+    expect(url.searchParams.get('v')).toMatch(/^\d+$/)
   })
 
   it('should not be able to change the profile image of another student', async () => {

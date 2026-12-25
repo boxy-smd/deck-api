@@ -10,6 +10,7 @@ export const envSchema = z.object({
     if (process.env.PORT) return Number(process.env.PORT)
     return 10000
   }, z.number().positive()),
+  STORAGE_DRIVER: z.enum(['supabase', 'local']).default('supabase'),
   SUPABASE_URL: z.url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   SUPABASE_BUCKET: z.string().default('uploads'),

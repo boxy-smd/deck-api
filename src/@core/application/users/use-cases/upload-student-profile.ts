@@ -50,7 +50,12 @@ export class UploadStudentProfileUseCase {
 
     const { downloadUrl } = await this.profilesUploader.upload(image, path)
 
-    student.changeProfilePicture(downloadUrl)
+    // O caminho é sempre o mesmo, então a versão na URL evita exibir a foto
+    // antiga em cache.
+    const versionedUrl = new URL(downloadUrl)
+    versionedUrl.searchParams.set('v', Date.now().toString())
+
+    student.changeProfilePicture(versionedUrl.toString())
 
     await this.usersRepository.save(student)
 

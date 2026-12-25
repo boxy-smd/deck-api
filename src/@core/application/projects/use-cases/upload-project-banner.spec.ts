@@ -35,7 +35,10 @@ describe('upload project banner use case', () => {
     })
 
     expect(result.isRight()).toBe(true)
-    expect(project.bannerUrl).toBe(downloadUrl)
+    // A URL ganha uma versão (?v=) para não exibir a imagem antiga em cache.
+    const url = new URL(project.bannerUrl ?? '')
+    expect(url.origin + url.pathname).toBe(downloadUrl)
+    expect(url.searchParams.get('v')).toMatch(/^\d+$/)
   })
 
   it('should not be able to change the banner of a project from another student', async () => {

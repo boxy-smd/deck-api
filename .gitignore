@@ -41,6 +41,9 @@ Thumbs.db
 coverage
 .nyc_output
 
+# Local file storage (STORAGE_DRIVER=local)
+/uploads
+
 # Database
 *.db
 *.db-journal
